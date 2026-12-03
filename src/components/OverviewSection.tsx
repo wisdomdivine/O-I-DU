@@ -121,11 +121,11 @@ export function OverviewSection({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 320, damping: 28 }}
-        className="grid grid-cols-2 gap-5 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-5"
       >
-        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-7">
+        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-5 sm:p-7">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-[#6B6B66]">Internet status</p>
+            <p className="text-xs text-[#6B6B66] sm:text-sm">Internet status</p>
             <motion.span
               animate={isOnline ? { opacity: [0.55, 1, 0.55] } : { opacity: 1 }}
               transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
@@ -135,23 +135,23 @@ export function OverviewSection({
             />
           </div>
           <div className="mt-4">
-            <p className="metric-display text-3xl text-[#0A0A0A]">
+            <p className="metric-display text-2xl text-[#0A0A0A] sm:text-3xl">
               {isOnline ? "Connected" : "Offline"}
             </p>
             <p className="mt-3 text-xs text-[#6B6B66]">{statusSubtext}</p>
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-7">
-          <p className="text-sm text-[#6B6B66]">Download speed</p>
+        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-5 sm:p-7">
+          <p className="text-xs text-[#6B6B66] sm:text-sm">Download speed</p>
           <div className="mt-4">
             <div className="flex items-baseline gap-1.5">
               <AnimatedNumber
                 value={down.num}
                 decimals={down.decimals}
-                className="metric-display text-3xl text-[#0A0A0A]"
+                className="metric-display text-2xl text-[#0A0A0A] sm:text-3xl"
               />
-              <span className="text-sm font-medium text-[#6B6B66]">{down.unit}</span>
+              <span className="text-xs font-medium text-[#6B6B66] sm:text-sm">{down.unit}</span>
             </div>
             <div className="mt-3">
               {overview.odu.stats.authenticated ? (
@@ -163,16 +163,16 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-7">
-          <p className="text-sm text-[#6B6B66]">Upload speed</p>
+        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-5 sm:p-7">
+          <p className="text-xs text-[#6B6B66] sm:text-sm">Upload speed</p>
           <div className="mt-4">
             <div className="flex items-baseline gap-1.5">
               <AnimatedNumber
                 value={up.num}
                 decimals={up.decimals}
-                className="metric-display text-3xl text-[#0A0A0A]"
+                className="metric-display text-2xl text-[#0A0A0A] sm:text-3xl"
               />
-              <span className="text-sm font-medium text-[#6B6B66]">{up.unit}</span>
+              <span className="text-xs font-medium text-[#6B6B66] sm:text-sm">{up.unit}</span>
             </div>
             <div className="mt-3">
               {overview.odu.stats.authenticated ? (
@@ -184,20 +184,20 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-7">
-          <p className="text-sm text-[#6B6B66]">Monthly data</p>
+        <div className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-5 sm:p-7">
+          <p className="text-xs text-[#6B6B66] sm:text-sm">Monthly data</p>
           <div className="mt-4">
             {overview.odu.stats.authenticated ? (
               <div className="flex items-baseline gap-1.5">
                 <AnimatedNumber
                   value={monthly.num}
                   decimals={monthly.decimals}
-                  className="metric-display text-3xl text-[#0A0A0A]"
+                  className="metric-display text-2xl text-[#0A0A0A] sm:text-3xl"
                 />
-                <span className="text-sm font-medium text-[#6B6B66]">{monthly.unit}</span>
+                <span className="text-xs font-medium text-[#6B6B66] sm:text-sm">{monthly.unit}</span>
               </div>
             ) : (
-              <p className="metric-display text-3xl text-[#0A0A0A]">Locked</p>
+              <p className="metric-display text-2xl text-[#0A0A0A] sm:text-3xl">Locked</p>
             )}
             <p className="mt-3 text-xs text-[#6B6B66]">
               {overview.plan.isUnlimited
@@ -207,13 +207,13 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="col-span-2 flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-7 lg:col-span-1">
-          <p className="text-sm text-[#6B6B66]">Connected now</p>
+        <div className="col-span-2 flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-white p-5 sm:p-7 lg:col-span-1">
+          <p className="text-xs text-[#6B6B66] sm:text-sm">Connected now</p>
           <div className="mt-4">
             <AnimatedNumber
               value={totalDevices}
               decimals={0}
-              className="metric-display text-3xl text-[#0A0A0A]"
+              className="metric-display text-2xl text-[#0A0A0A] sm:text-3xl"
             />
             <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#6B6B66]">
               <span>

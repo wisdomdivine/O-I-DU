@@ -16,6 +16,7 @@ interface CustomDropdownProps<T extends string = string> {
   onChange: (next: T) => void;
   placeholder?: string;
   compact?: boolean;
+  align?: "left" | "right";
 }
 
 export function CustomDropdown<T extends string = string>({
@@ -25,6 +26,7 @@ export function CustomDropdown<T extends string = string>({
   onChange,
   placeholder = "Select an option",
   compact = false,
+  align = "right",
 }: CustomDropdownProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -87,8 +89,12 @@ export function CustomDropdown<T extends string = string>({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 460, damping: 32 }}
-            className={`absolute z-50 mt-2 overflow-hidden rounded-2xl border border-[#ECECE8] bg-white p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.08)] ${
-              compact ? "right-0 min-w-[230px]" : "left-0 right-0"
+            className={`absolute z-50 mt-2 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[#ECECE8] bg-white p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.08)] ${
+              compact
+                ? align === "left"
+                  ? "left-0 min-w-[220px]"
+                  : "right-0 min-w-[220px]"
+                : "left-0 right-0"
             }`}
           >
             {options.map((opt) => {

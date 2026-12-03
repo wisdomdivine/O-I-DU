@@ -24,11 +24,32 @@ async function pingHost(host: string): Promise<{ reachable: boolean; latencyMs: 
     return { reachable: false, latencyMs: null };
   }
   try {
-    // macOS /sbin/ping -t sets total timeout in seconds cleanly
-    const args = process.platform === "darwin" ? ["-c", "1", "-t", "3", host] : ["-c", "1", "-W", "3", host];
-    const { stdout } = await execFileAsync("/sbin/ping", args, { timeout: 3500 });
+    let binary = "ping";
+    let args: string[];
+
+    if (process.platform === "win32") {
+      binary = "ping";
+      args = ["-n", "1", "-w", "2500", host];
+    } else if (process.platform === "darwin") {
+      binary = "/sbin/ping";
+      args = ["-c", "1", "-t", "3", host];
+    } else {
+      binary = "ping";
+      args = ["-c", "1", "-W", "3", host];
+    }
+
+    const { stdout } = await execFileAsync(binary, args, { timeout: 4000 });
+    // Matches macOS/Linux ("time=3.812 ms") and Windows ("time=4ms" or "time<1ms")
+    const lessThanOne = /time\s*<\s*1\s*ms/i.test(stdout);
+    if (lessThanOne) {
+      return { reachable: true, latencyMs: 1 };
+    }
     const match = stdout.match(/time[=<]\s*([\d.]+)\s*ms/i);
     const ms = match ? Math.round(Number(match[1]) * 10) / 10 : null;
+    // On Windows, unreachable hosts can still exit 0 with "Destination host unreachable"
+    if (/unreachable|timed out|100% loss/i.test(stdout)) {
+      return { reachable: false, latencyMs: null };
+    }
     return { reachable: true, latencyMs: ms };
   } catch {
     return { reachable: false, latencyMs: null };

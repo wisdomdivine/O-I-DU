@@ -115,7 +115,7 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 320, damping: 28, delay: 0.1 }}
-      className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-[#F8F8F6] p-8"
+      className="flex flex-col justify-between rounded-3xl border border-[#ECECE8] bg-[#F8F8F6] p-6 sm:p-8"
     >
       <div>
         <div className="flex items-start justify-between gap-4">
@@ -248,7 +248,7 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="Enter router SIM number"
               />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CustomInput
                   type="date"
                   label="Purchase date"
@@ -328,7 +328,7 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
         <p className="mt-5 text-xs font-medium text-[#6B6B66]">{feedback}</p>
       ) : plan.source === "estimated" && !editing ? (
         <p className="mt-5 text-xs text-[#6B6B66]">
-          Estimated from Dec 1 activation. Edit anytime once you confirm your renewal date.
+          Estimated dates. Edit anytime once you confirm your renewal date.
         </p>
       ) : null}
     </motion.section>

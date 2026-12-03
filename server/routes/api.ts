@@ -40,6 +40,7 @@ import {
   verifySessionToken,
 } from "../security/session.js";
 import { extractLatestOtp, parsePlanFromSms, runTelemetrySample } from "../services/collector.js";
+import { getLanStatus, startLanListener, stopLanListener } from "../services/lan.js";
 import { runLatencyCheck } from "../services/latency.js";
 
 const ipv4Schema = z
@@ -292,11 +293,50 @@ export function createApiRoutes(): Hono {
       c.header("Set-Cookie", buildSessionCookieHeader(token));
     } else {
       deleteEncryptedSecret("app_lock_hash");
+      stopLanListener();
       bumpSessionEpoch();
       c.header("Set-Cookie", buildClearSessionCookieHeader());
     }
 
     return c.json({ ok: true, lockEnabled: parsed.data.enabled });
+  });
+
+  // --- Opt-in WiFi Phone Access (requires Dashboard Lock) ---
+  api.get("/lan", async (c) => {
+    const status = getLanStatus();
+    const qrDataUrl = status.url
+      ? await QRCode.toDataURL(status.url, {
+          margin: 1,
+          width: 220,
+          color: { dark: "#0A0A0A", light: "#FFFFFF" },
+        })
+      : "";
+    return c.json({ ...status, qrDataUrl });
+  });
+
+  api.post("/lan", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = z.object({ enabled: z.boolean() }).safeParse(body);
+    if (!parsed.success) return c.json({ error: "Invalid request" }, 400);
+
+    if (parsed.data.enabled) {
+      const res = startLanListener();
+      if (!res.ok) {
+        return c.json({ error: res.error ?? "Could not enable WiFi phone access" }, 400);
+      }
+    } else {
+      stopLanListener();
+    }
+
+    const status = getLanStatus();
+    const qrDataUrl = status.url
+      ? await QRCode.toDataURL(status.url, {
+          margin: 1,
+          width: 220,
+          color: { dark: "#0A0A0A", light: "#FFFFFF" },
+        })
+      : "";
+    return c.json({ ...status, qrDataUrl });
   });
 
   // --- Real-time Server-Sent Events telemetry stream (every 2s) ---

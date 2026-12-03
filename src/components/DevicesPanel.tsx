@@ -202,18 +202,20 @@ export function DevicesPanel({ onOpenVault }: DevicesPanelProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-44">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
             <CustomDropdown
               compact
+              align="left"
               value={sortBy}
               options={SORT_OPTIONS}
               onChange={setSortBy}
             />
           </div>
-          <div className="w-40">
+          <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
             <CustomDropdown
               compact
+              align="right"
               value={bandFilter}
               options={BAND_FILTERS}
               onChange={setBandFilter}

@@ -4,8 +4,18 @@ export interface AuthStatus {
   hasIduPassword: boolean;
   hasOduPassword: boolean;
   vaultReady: boolean;
-  keyStorage: "keychain" | "keyfile";
+  keyStorage: "keychain" | "dpapi" | "keyfile";
   hosts: { iduHost: string; oduHost: string };
+}
+
+export interface LanStatus {
+  enabled: boolean;
+  listening: boolean;
+  ip: string | null;
+  port: number;
+  url: string | null;
+  lockRequired: boolean;
+  qrDataUrl: string;
 }
 
 export interface PlanConfig {
@@ -103,7 +113,7 @@ export interface OverviewResponse {
   signalHistory: SignalHistoryPoint[];
   security: {
     encryption: string;
-    keyStorage: "keychain" | "keyfile";
+    keyStorage: "keychain" | "dpapi" | "keyfile";
     lockEnabled: boolean;
     hasIduPassword: boolean;
     hasOduPassword: boolean;
@@ -323,6 +333,12 @@ export const api = {
       body: JSON.stringify({ hostname, blocked }),
     }),
   getWifi: () => request<WifiResponse>("/api/wifi"),
+  getLan: () => request<LanStatus>("/api/lan"),
+  setLan: (enabled: boolean) =>
+    request<LanStatus>("/api/lan", {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    }),
   getLatency: () => request<LatencyReport>("/api/latency"),
   reboot: (target: "idu" | "odu") =>
     request<{ ok: boolean; target: "idu" | "odu" }>("/api/reboot", {

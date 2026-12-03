@@ -9,8 +9,9 @@ const KEYCHAIN_ACCOUNT = "master";
 
 export const DATA_DIR = path.join(os.homedir(), ".oidu");
 const FALLBACK_KEY_PATH = path.join(DATA_DIR, "master.key");
+const DPAPI_KEY_PATH = path.join(DATA_DIR, "master.dpapi");
 
-export type KeyStorageBackend = "keychain" | "keyfile";
+export type KeyStorageBackend = "keychain" | "dpapi" | "keyfile";
 
 let cachedMasterKey: Buffer | null = null;
 let cachedBackend: KeyStorageBackend = "keyfile";
@@ -18,14 +19,16 @@ let cachedBackend: KeyStorageBackend = "keyfile";
 function ensureDataDir(): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-  } else {
+  } else if (process.platform !== "win32") {
     try {
       fs.chmodSync(DATA_DIR, 0o700);
     } catch {
-      // Ignore chmod errors on non-POSIX environments
+      // Ignore chmod errors
     }
   }
 }
+
+// --- macOS Keychain ---
 
 function readFromMacKeychain(): Buffer | null {
   if (process.platform !== "darwin") return null;
@@ -67,6 +70,66 @@ function writeToMacKeychain(key: Buffer): boolean {
   }
 }
 
+// --- Windows DPAPI (CurrentUser scope) ---
+
+function readFromWindowsDpapi(): Buffer | null {
+  if (process.platform !== "win32" || !fs.existsSync(DPAPI_KEY_PATH)) return null;
+  try {
+    const b64 = fs.readFileSync(DPAPI_KEY_PATH, "utf8").trim();
+    if (!b64) return null;
+    const ps = [
+      "Add-Type -AssemblyName System.Security;",
+      "$enc = [Convert]::FromBase64String($env:OIDU_DPAPI_IN);",
+      "$raw = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser);",
+      "[Console]::Out.Write([System.Text.Encoding]::UTF8.GetString($raw));",
+    ].join(" ");
+    const hex = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", ps],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+        env: { ...process.env, OIDU_DPAPI_IN: b64 },
+      }
+    ).trim();
+    const buf = Buffer.from(hex, "hex");
+    return buf.length === 32 ? buf : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeToWindowsDpapi(key: Buffer): boolean {
+  if (process.platform !== "win32") return false;
+  try {
+    ensureDataDir();
+    const ps = [
+      "Add-Type -AssemblyName System.Security;",
+      "$raw = [System.Text.Encoding]::UTF8.GetBytes($env:OIDU_DPAPI_RAW);",
+      "$enc = [System.Security.Cryptography.ProtectedData]::Protect($raw, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser);",
+      "[Console]::Out.Write([Convert]::ToBase64String($enc));",
+    ].join(" ");
+    const b64 = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", ps],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+        env: { ...process.env, OIDU_DPAPI_RAW: key.toString("hex") },
+      }
+    ).trim();
+    if (!b64) return false;
+    fs.writeFileSync(DPAPI_KEY_PATH, b64 + "\n", { encoding: "utf8", mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// --- Owner-only Keyfile Fallback ---
+
 function readFromKeyfile(): Buffer | null {
   try {
     if (!fs.existsSync(FALLBACK_KEY_PATH)) return null;
@@ -84,10 +147,12 @@ function writeToKeyfile(key: Buffer): void {
     encoding: "utf8",
     mode: 0o600,
   });
-  try {
-    fs.chmodSync(FALLBACK_KEY_PATH, 0o600);
-  } catch {
-    // Ignore
+  if (process.platform !== "win32") {
+    try {
+      fs.chmodSync(FALLBACK_KEY_PATH, 0o600);
+    } catch {
+      // Ignore
+    }
   }
 }
 
@@ -105,17 +170,33 @@ export function getMasterKey(): { key: Buffer; backend: KeyStorageBackend } {
     return { key: cachedMasterKey, backend: cachedBackend };
   }
 
+  const fromDpapi = readFromWindowsDpapi();
+  if (fromDpapi) {
+    cachedMasterKey = fromDpapi;
+    cachedBackend = "dpapi";
+    return { key: cachedMasterKey, backend: cachedBackend };
+  }
+
   const fromFile = readFromKeyfile();
   if (fromFile) {
-    // Opportunistically migrate into macOS Keychain if available
     if (writeToMacKeychain(fromFile)) {
       try {
         fs.unlinkSync(FALLBACK_KEY_PATH);
       } catch {
-        // Ignore cleanup failure
+        // Ignore
       }
       cachedMasterKey = fromFile;
       cachedBackend = "keychain";
+      return { key: cachedMasterKey, backend: cachedBackend };
+    }
+    if (writeToWindowsDpapi(fromFile)) {
+      try {
+        fs.unlinkSync(FALLBACK_KEY_PATH);
+      } catch {
+        // Ignore
+      }
+      cachedMasterKey = fromFile;
+      cachedBackend = "dpapi";
       return { key: cachedMasterKey, backend: cachedBackend };
     }
     cachedMasterKey = fromFile;
@@ -127,6 +208,9 @@ export function getMasterKey(): { key: Buffer; backend: KeyStorageBackend } {
   if (writeToMacKeychain(freshKey)) {
     cachedMasterKey = freshKey;
     cachedBackend = "keychain";
+  } else if (writeToWindowsDpapi(freshKey)) {
+    cachedMasterKey = freshKey;
+    cachedBackend = "dpapi";
   } else {
     writeToKeyfile(freshKey);
     cachedMasterKey = freshKey;

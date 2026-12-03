@@ -11,6 +11,7 @@ import {
   securityHeadersMiddleware,
 } from "./security/guard.js";
 import { startBackgroundCollector } from "./services/collector.js";
+import { initLanManager } from "./services/lan.js";
 
 const PORT = Number(process.env.OIDU_PORT) || 4719;
 const HOST = "127.0.0.1";
@@ -45,5 +46,6 @@ serve(
   },
   () => {
     console.log(`O-I-DU local server listening on http://${HOST}:${PORT}`);
+    initLanManager(app, PORT);
   }
 );

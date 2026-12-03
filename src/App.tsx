@@ -263,11 +263,11 @@ export default function App() {
     <div className="min-h-screen bg-white text-[#0A0A0A]">
       {/* Wide airy sticky header */}
       <header className="sticky top-0 z-30 border-b border-[#ECECE8] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-5 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3.5">
+        <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center gap-3">
             <MtnLogo size="md" />
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <span className="text-base font-semibold tracking-[-0.04em] text-[#0A0A0A]">
                   O-I-DU
                 </span>
@@ -282,11 +282,12 @@ export default function App() {
                   </span>
                 ) : null}
               </div>
-              <div className="text-xs text-[#6B6B66]">Home 5G hub</div>
+              <div className="hidden text-xs text-[#6B6B66] sm:block">Home 5G hub</div>
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-full bg-[#F8F8F6] p-1">
+          {/* Desktop centered pill navigation */}
+          <nav className="hidden items-center gap-1 rounded-full bg-[#F8F8F6] p-1 md:flex">
             {TABS.map((item) => {
               const active = tab === item.key;
               return (
@@ -325,6 +326,7 @@ export default function App() {
               onClick={() => void fetchOverview()}
               disabled={refreshing}
               title="Refresh now"
+              aria-label="Refresh now"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#ECECE8] bg-white text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
             >
               <motion.span
@@ -342,6 +344,7 @@ export default function App() {
                 whileTap={{ scale: 0.94 }}
                 onClick={() => void handleLock()}
                 title="Lock dashboard"
+                aria-label="Lock dashboard"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#ECECE8] bg-white text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
               >
                 <HugeiconsIcon icon={LockPasswordIcon} size={16} strokeWidth={1.8} />
@@ -352,17 +355,18 @@ export default function App() {
               type="button"
               whileTap={{ scale: 0.95 }}
               onClick={() => setLogoutModalOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#ECECE8] bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+              aria-label="Log out"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#ECECE8] bg-white px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] sm:px-4"
             >
               <HugeiconsIcon icon={Logout01Icon} size={15} strokeWidth={1.8} />
-              Log out
+              <span className="hidden sm:inline">Log out</span>
             </motion.button>
           </div>
         </div>
       </header>
 
-      {/* Wide spacious content canvas */}
-      <main className="mx-auto max-w-[1380px] px-4 py-10 sm:px-6 sm:py-12">
+      {/* Wide spacious content canvas (extra bottom padding on mobile for bottom nav) */}
+      <main className="mx-auto max-w-[1380px] px-4 pt-8 pb-28 sm:px-6 sm:pt-12 md:pb-12">
         <AnimatePresence mode="wait">
           <motion.div
             key={tab}
@@ -408,6 +412,42 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       </main>
+
+      {/* Mobile bottom pill navigation */}
+      <nav
+        aria-label="Primary navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ECECE8] bg-white/95 px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-full bg-[#F8F8F6] p-1">
+          {TABS.map((item) => {
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setTab(item.key)}
+                className={`relative rounded-full py-2.5 text-center text-xs font-semibold transition-colors ${
+                  active ? "text-[#0A0A0A]" : "text-[#6B6B66]"
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="activeMobileNavPill"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-full bg-[#FFCC00]"
+                  />
+                ) : null}
+                <span className="relative z-10 inline-flex items-center justify-center gap-1">
+                  {item.label}
+                  {item.key === "messages" && unreadSms > 0 ? (
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0A0A0A]" />
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <ConfirmModal
         open={logoutModalOpen}

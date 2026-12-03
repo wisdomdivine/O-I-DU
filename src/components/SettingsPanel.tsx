@@ -9,7 +9,7 @@ import {
   Tick02Icon,
   ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
-import { api, type AuthStatus, type WifiResponse } from "../lib/api";
+import { api, type AuthStatus, type LanStatus, type WifiResponse } from "../lib/api";
 import { ConfirmModal } from "./ui/ConfirmModal";
 import { CustomInput } from "./ui/CustomInput";
 import { CustomSwitch } from "./ui/CustomSwitch";
@@ -43,6 +43,12 @@ export function SettingsPanel({ authStatus, onVaultChanged }: SettingsPanelProps
   const [show5gPass, setShow5gPass] = useState(false);
   const [copiedBand, setCopiedBand] = useState<"" | "2g" | "5g">("");
 
+  // Phone access on WiFi (LAN) state
+  const [lanStatus, setLanStatus] = useState<LanStatus | null>(null);
+  const [togglingLan, setTogglingLan] = useState(false);
+  const [lanError, setLanError] = useState("");
+  const [copiedLanUrl, setCopiedLanUrl] = useState(false);
+
   // Reboot modal
   const [rebootTarget, setRebootTarget] = useState<null | "idu" | "odu">(null);
   const [rebooting, setRebooting] = useState(false);
@@ -60,6 +66,33 @@ export function SettingsPanel({ authStatus, onVaultChanged }: SettingsPanelProps
       .then(setWifiRes)
       .catch(() => {});
   }, [authStatus.hasIduPassword]);
+
+  useEffect(() => {
+    api
+      .getLan()
+      .then(setLanStatus)
+      .catch(() => {});
+  }, [authStatus.lockEnabled]);
+
+  async function handleToggleLan(next: boolean) {
+    setTogglingLan(true);
+    setLanError("");
+    try {
+      const updated = await api.setLan(next);
+      setLanStatus(updated);
+    } catch (err) {
+      setLanError(err instanceof Error ? err.message : "Could not update phone access");
+    } finally {
+      setTogglingLan(false);
+    }
+  }
+
+  function copyLanUrl(url: string) {
+    navigator.clipboard.writeText(url).then(() => {
+      setCopiedLanUrl(true);
+      setTimeout(() => setCopiedLanUrl(false), 1800);
+    });
+  }
 
   async function handleSaveVault(e: FormEvent) {
     e.preventDefault();
@@ -147,13 +180,21 @@ export function SettingsPanel({ authStatus, onVaultChanged }: SettingsPanelProps
             <h2 className="text-2xl font-semibold text-[#0A0A0A]">Encrypted vault</h2>
             <p className="mt-2 max-w-xl text-sm text-[#6B6B66]">
               Your router passwords are encrypted with AES 256 GCM and sealed using{" "}
-              {authStatus.keyStorage === "keychain" ? "macOS Keychain" : "an owner only local keyfile"}.
-              They never leave your Mac or reach the browser.
+              {authStatus.keyStorage === "keychain"
+                ? "macOS Keychain"
+                : authStatus.keyStorage === "dpapi"
+                  ? "Windows DPAPI"
+                  : "an owner only local keyfile"}.
+              They never leave your computer or reach the browser.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#FFF9DB] px-4 py-2 text-xs font-semibold text-[#0A0A0A]">
             <HugeiconsIcon icon={Shield01Icon} size={15} strokeWidth={1.9} />
-            {authStatus.keyStorage === "keychain" ? "Keychain protected" : "Encrypted locally"}
+            {authStatus.keyStorage === "keychain"
+              ? "Keychain protected"
+              : authStatus.keyStorage === "dpapi"
+                ? "Windows DPAPI protected"
+                : "Encrypted locally"}
           </span>
         </div>
 
@@ -309,6 +350,78 @@ export function SettingsPanel({ authStatus, onVaultChanged }: SettingsPanelProps
           </div>
         </motion.section>
       ) : null}
+
+      {/* Phone access on home WiFi */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.06 }}
+        className="rounded-3xl border border-[#ECECE8] bg-[#F8F8F6] p-6 sm:p-10"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-semibold text-[#0A0A0A]">Phone access on WiFi</h2>
+            <p className="mt-2 text-sm text-[#6B6B66]">
+              Open O-I-DU from your phone on the same home WiFi and add it to your home screen. Dashboard lock must be enabled first so other people on your WiFi cannot open it without your passcode.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-[#ECECE8] bg-white px-5 py-4">
+          <CustomSwitch
+            checked={Boolean(lanStatus?.enabled)}
+            disabled={togglingLan || !authStatus.lockEnabled}
+            onChange={(next) => void handleToggleLan(next)}
+            label="Allow phone access on home WiFi"
+            description={
+              authStatus.lockEnabled
+                ? lanStatus?.ip
+                  ? `Listens only on your local WiFi address ${lanStatus.ip}`
+                  : "Enable to open from phones on your home WiFi"
+                : "Turn on Dashboard lock below first to unlock this switch"
+            }
+          />
+        </div>
+
+        {lanError ? <p className="mt-4 text-sm font-medium text-[#DC2626]">{lanError}</p> : null}
+
+        {lanStatus?.enabled && lanStatus.url ? (
+          <div className="mt-6 flex flex-col items-center gap-6 rounded-2xl border border-[#ECECE8] bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2 text-center sm:text-left">
+              <p className="text-xs font-medium text-[#6B6B66]">Open on your phone</p>
+              <p className="text-lg font-semibold text-[#0A0A0A] tabular-num">{lanStatus.url}</p>
+              <p className="max-w-md text-xs text-[#6B6B66]">
+                Scan the QR code with your phone camera while connected to your home WiFi, sign in with your dashboard passcode, then tap Add to Home Screen.
+              </p>
+              <div className="pt-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => copyLanUrl(lanStatus.url!)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#FFCC00] px-5 py-2.5 text-xs font-semibold text-[#0A0A0A] hover:bg-[#F2C200]"
+                >
+                  <HugeiconsIcon
+                    icon={copiedLanUrl ? Tick02Icon : Copy01Icon}
+                    size={14}
+                    strokeWidth={1.9}
+                  />
+                  {copiedLanUrl ? "Link copied" : "Copy phone link"}
+                </motion.button>
+              </div>
+            </div>
+
+            {lanStatus.qrDataUrl ? (
+              <div className="shrink-0 rounded-2xl bg-[#F8F8F6] p-3">
+                <img
+                  src={lanStatus.qrDataUrl}
+                  alt="Phone access QR code"
+                  className="h-36 w-36 rounded-xl bg-white p-2"
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </motion.section>
 
       {/* Optional Dashboard App Lock + Dual Reboot */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">

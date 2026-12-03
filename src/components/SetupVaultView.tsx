@@ -74,7 +74,7 @@ export function SetupVaultView({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 330, damping: 28 }}
-        className="w-full max-w-xl rounded-3xl border border-[#ECECE8] bg-white p-8 shadow-[0_24px_80px_rgba(0,0,0,0.05)] sm:p-11"
+        className="w-full max-w-xl rounded-3xl border border-[#ECECE8] bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.05)] sm:p-11"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -88,7 +88,9 @@ export function SetupVaultView({
             <HugeiconsIcon icon={Shield01Icon} size={14} strokeWidth={1.9} />
             {authStatus.keyStorage === "keychain"
               ? "AES 256 GCM Keychain"
-              : "AES 256 GCM Encrypted"}
+              : authStatus.keyStorage === "dpapi"
+                ? "AES 256 GCM Windows DPAPI"
+                : "AES 256 GCM Encrypted"}
           </span>
         </div>
 

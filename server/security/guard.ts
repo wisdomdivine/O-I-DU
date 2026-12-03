@@ -1,15 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import { parseCookie, SESSION_COOKIE_NAME, verifySessionToken } from "./session.js";
 import { getAppLockState, hasEncryptedSecret } from "../db/store.js";
-
-const ALLOWED_HOSTS = new Set([
-  "127.0.0.1",
-  "localhost",
-  "127.0.0.1:4719",
-  "localhost:4719",
-  "127.0.0.1:5173",
-  "localhost:5173",
-]);
+import { isAllowedHostHeader } from "../services/lan.js";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -54,7 +46,7 @@ export const securityHeadersMiddleware: MiddlewareHandler = async (c, next) => {
 
 export const hostAndCsrfGuard: MiddlewareHandler = async (c, next) => {
   const host = (c.req.header("host") ?? "").toLowerCase();
-  if (!ALLOWED_HOSTS.has(host)) {
+  if (!isAllowedHostHeader(host)) {
     return c.json({ error: "Blocked untrusted host header" }, 403);
   }
 
@@ -63,7 +55,7 @@ export const hostAndCsrfGuard: MiddlewareHandler = async (c, next) => {
     if (origin) {
       try {
         const parsed = new URL(origin);
-        if (!ALLOWED_HOSTS.has(parsed.host.toLowerCase())) {
+        if (!isAllowedHostHeader(parsed.host.toLowerCase())) {
           return c.json({ error: "Blocked untrusted request origin" }, 403);
         }
       } catch {

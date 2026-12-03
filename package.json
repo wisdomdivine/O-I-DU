@@ -3,12 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
-    "dev": "tsx watch server/index.ts & vite",
+    "dev": "node scripts/run.mjs dev",
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "build": "vite build && tsc --noEmit",
-    "start": "NODE_ENV=production tsx server/index.ts",
+    "start": "node scripts/run.mjs start",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

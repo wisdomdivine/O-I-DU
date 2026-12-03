@@ -197,10 +197,11 @@ export function SmsPanel({ onOpenVault }: SmsPanelProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-44">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
             <CustomDropdown
               compact
+              align="left"
               value={senderFilter}
               options={senderOptions}
               onChange={setSenderFilter}
@@ -365,7 +366,8 @@ export function SmsPanel({ onOpenVault }: SmsPanelProps) {
                     type="button"
                     onClick={() => setPendingDelete(msg)}
                     title="Delete message"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#9C9C95] opacity-0 transition-all hover:bg-[#FEE2E2] hover:text-[#DC2626] group-hover:opacity-100"
+                    aria-label="Delete message"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#9C9C95] opacity-100 transition-all hover:bg-[#FEE2E2] hover:text-[#DC2626] sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.8} />
                   </button>

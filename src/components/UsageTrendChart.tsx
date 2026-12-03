@@ -80,18 +80,25 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
   const activePoint = hoveredIdx !== null ? coords[hoveredIdx] : null;
   const monthlyDisplay = liveMonthlyBytes > 0 ? liveMonthlyBytes : (data?.latestMonthlyBytes ?? 0);
 
+  function handleTouchScrub(clientX: number, rect: DOMRect) {
+    if (coords.length === 0 || rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const idx = Math.min(coords.length - 1, Math.round(ratio * (coords.length - 1)));
+    setHoveredIdx(idx);
+  }
+
   return (
     <motion.section
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 320, damping: 28, delay: 0.05 }}
-      className="rounded-3xl border border-[#ECECE8] bg-[#F8F8F6] p-8"
+      className="rounded-3xl border border-[#ECECE8] bg-[#F8F8F6] p-6 sm:p-8"
     >
-      <div className="flex flex-wrap items-start justify-between gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:gap-6">
         <div>
           <p className="text-sm font-medium text-[#6B6B66]">Data usage trend</p>
-          <div className="mt-3 flex items-baseline gap-4">
-            <span className="metric-display text-4xl text-[#0A0A0A]">
+          <div className="mt-3 flex flex-wrap items-baseline gap-3 sm:gap-4">
+            <span className="metric-display text-3xl text-[#0A0A0A] sm:text-4xl">
               {activePoint ? formatBytes(activePoint.point.bytes) : formatBytes(monthlyDisplay)}
             </span>
             <span className="text-sm text-[#6B6B66]">
@@ -100,7 +107,7 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
           </div>
         </div>
 
-        <div className="w-44">
+        <div className="w-40 sm:w-44">
           <CustomDropdown
             compact
             value={range}
@@ -113,12 +120,21 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
         </div>
       </div>
 
-      {/* Smooth SVG area trend chart */}
-      <div className="relative mt-8">
+      {/* Smooth SVG area trend chart with mouse hover and touch scrubbing */}
+      <div className="relative mt-7 sm:mt-8">
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-          className="h-44 w-full overflow-visible"
+          className="h-40 w-full touch-pan-y overflow-visible sm:h-44"
           onMouseLeave={() => setHoveredIdx(null)}
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (touch) handleTouchScrub(touch.clientX, e.currentTarget.getBoundingClientRect());
+          }}
+          onTouchMove={(e) => {
+            const touch = e.touches[0];
+            if (touch) handleTouchScrub(touch.clientX, e.currentTarget.getBoundingClientRect());
+          }}
+          onTouchEnd={() => setHoveredIdx(null)}
         >
           <defs>
             <linearGradient id="mtnUsageFill" x1="0" y1="0" x2="0" y2="1">
@@ -212,22 +228,22 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
       </div>
 
       {/* Bottom stats row with clean whitespace */}
-      <div className="mt-8 grid grid-cols-3 gap-6 border-t border-[#ECECE8] pt-6">
+      <div className="mt-7 grid grid-cols-3 gap-4 border-t border-[#ECECE8] pt-6 sm:mt-8 sm:gap-6">
         <div>
           <p className="text-xs text-[#6B6B66]">Daily average</p>
-          <p className="mt-1.5 text-lg font-semibold text-[#0A0A0A] tabular-num">
+          <p className="mt-1.5 text-base font-semibold text-[#0A0A0A] tabular-num sm:text-lg">
             {formatBytes(data?.dailyAverageBytes ?? 0)}
           </p>
         </div>
         <div>
           <p className="text-xs text-[#6B6B66]">Monthly pace</p>
-          <p className="mt-1.5 text-lg font-semibold text-[#0A0A0A] tabular-num">
+          <p className="mt-1.5 text-base font-semibold text-[#0A0A0A] tabular-num sm:text-lg">
             {formatBytes(data?.projectedMonthlyBytes ?? 0)}
           </p>
         </div>
         <div>
           <p className="text-xs text-[#6B6B66]">Samples logged</p>
-          <p className="mt-1.5 text-lg font-semibold text-[#0A0A0A] tabular-num">
+          <p className="mt-1.5 text-base font-semibold text-[#0A0A0A] tabular-num sm:text-lg">
             {data?.sampleCount ?? 0}
           </p>
         </div>

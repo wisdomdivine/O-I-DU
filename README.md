@@ -1,43 +1,65 @@
 # O-I-DU
 
-An ultralightweight, encrypted local dashboard that unifies your MTN 5G outdoor unit (ZTE G5FA) and indoor WiFi router (ZTE MF296A) into one clean interface.
+An ultralightweight, encrypted local dashboard that unifies your MTN 5G outdoor unit (ZTE G5FA) and indoor WiFi router (ZTE MF296A) into one clean interface. Works on macOS, Windows, Linux, and mobile phones over your home WiFi.
 
 ## What it does
 
 - **Unified live overview**: Streams real time download speed, upload speed, 5G and 4G signal quality, uptime, monthly data usage, and connected device counts every 2 seconds over Server Sent Events with no page reloads.
-- **Data usage trend chart**: Logs periodic usage snapshots into local SQLite for 24 hour, 7 day, and 30 day trend views, daily averages, and projected monthly pace.
+- **Data usage trend chart**: Logs periodic usage snapshots into local SQLite for 24 hour, 7 day, and 30 day trend views with mouse hover and mobile touch scrubbing, daily averages, and projected monthly pace.
 - **Plan purchase and expiry tracker**: Tracks your broadband start date, renewal countdown, and router SIM number, with optional SMS sync from MTN inbox messages.
-- **Messages and OTP catcher**: Reads and sends SMS through the outdoor unit SIM and highlights the latest verification code with one click copy.
+- **Messages and OTP catcher**: Reads and sends SMS through the outdoor unit SIM and highlights the latest verification code with one tap copy.
 - **Balance checks (USSD)**: Runs quick MTN USSD codes (`*323#`, `*461*4#`, `*310#`, `*123*1*1#`, or custom codes) and saves encrypted reply history locally.
 - **Connected devices and per device traffic**: Lists active WiFi and wired devices from the indoor router with 5 GHz and 2.4 GHz band detection, live download and upload speeds, total data consumed per device (tracked past ZTE's 2.15 GB 32 bit counter limit), friendly nicknames, and WiFi access pause controls.
 - **Guest WiFi QR and equipment controls**: Displays scannable QR codes and revealable passwords for both WiFi bands, a 3 hop latency check (Indoor WiFi, Outdoor unit, Internet), and separate restart controls for each box.
+- **Phone access on home WiFi (PWA)**: Opt in toggle in Settings lets you open O-I-DU from your iPhone or Android phone on the same WiFi by scanning a QR code and adding it to your home screen.
 
 ## Security
 
-- Router credentials, cached SMS messages, and saved USSD replies are encrypted at rest with **AES 256 GCM** (per value random 12 byte IV and AAD binding) inside `~/.oidu/oidu.db` (`0600` permissions).
-- The 256 bit master encryption key is stored in **macOS Keychain** (`com.oidu.vault`), with an owner only `0600` keyfile fallback on non macOS environments.
+- Router credentials, cached SMS messages, and saved USSD replies are encrypted at rest with **AES 256 GCM** (per value random 12 byte IV and AAD binding) inside `~/.oidu/oidu.db` (`0600` permissions on macOS and Linux).
+- The 256 bit master encryption key is sealed automatically using your OS key store: **macOS Keychain** on macOS, **Windows DPAPI** (`CurrentUser` scope) on Windows, and an owner only `0600` keyfile fallback on Linux.
 - Optional dashboard passcode lock backed by **scrypt** (`timingSafeEqual`), signed `HttpOnly` `SameSite=Strict` session cookies, and exponential brute force rate limiting.
-- Local server binds strictly to `127.0.0.1`, validates `Host` and `Origin` headers, enforces a custom CSRF header on mutating endpoints, validates all payloads with Zod, and requires mandatory live router verification before saving credentials.
+- Local server binds strictly to `127.0.0.1` by default, validates `Host` and `Origin` headers, enforces a custom CSRF header on mutating endpoints, validates all payloads with Zod, and requires live router verification before saving credentials.
+- Phone access on WiFi is strictly disabled by default and cannot be turned on unless Dashboard Lock is enabled first.
 
-## Stack
+## Requirements
 
-- React, TypeScript, Tailwind CSS, Framer Motion, Hugeicons, Inter typography
-- Hono on Node.js with built in `node:sqlite` and `node:crypto`
+- **Node.js 22.5 or newer** (uses built in `node:sqlite` and `node:crypto` with zero native C++ build tools)
+- **pnpm** (`corepack enable` or `npm install -g pnpm`)
+- MTN 5G outdoor unit (ZTE G5FA, default `192.168.254.1`) and indoor WiFi router (ZTE MF296A, default `192.168.0.1`)
 
-## Getting started
+## Getting started (macOS, Windows, Linux)
 
 ```bash
+git clone https://github.com/wisdomdivine/O-I-DU.git
+cd O-I-DU
 pnpm install
 pnpm dev
 ```
 
-Open `http://127.0.0.1:5173` and sign in once with your outdoor unit (`192.168.254.1`) and indoor router (`192.168.0.1`) passwords.
+Open `http://127.0.0.1:5173` and sign in once with your outdoor unit (`192.168.254.1`) and indoor router (`192.168.0.1`) passwords. If your routers use different local IP addresses, click **Change router IP addresses** on the sign in screen.
 
-For a standalone local production build:
+### Standalone local production mode
 
 ```bash
 pnpm build
 pnpm start
 ```
 
-The production server runs on `http://127.0.0.1:4719` (configurable via `OIDU_PORT`).
+This runs the single lightweight server on `http://127.0.0.1:4719` (override the port with the `OIDU_PORT` environment variable).
+
+### Using O-I-DU on your phone
+
+1. Build and run the app (`pnpm build && pnpm start`, or keep `pnpm dev` running after building once).
+2. Open **Settings** on your computer and turn on **Dashboard lock** with a passcode.
+3. Turn on **Allow phone access on home WiFi** in Settings.
+4. Scan the QR code from your phone while on the same home WiFi, enter your passcode, and tap **Add to Home Screen** for a full screen app experience.
+5. On Windows, allow Node.js on Private networks if Windows Defender Firewall prompts you.
+
+## Stack
+
+- React, TypeScript, Tailwind CSS, Framer Motion, Hugeicons, Inter typography
+- Hono on Node.js with built in `node:sqlite` and `node:crypto`
+
+## Disclaimer
+
+O-I-DU is an independent, unofficial open source tool built for personal home router management. It is not affiliated with, endorsed by, or connected to MTN Group, MTN Nigeria, or ZTE Corporation. All trademarks and logos belong to their respective owners.
