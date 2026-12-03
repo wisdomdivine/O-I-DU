@@ -2,6 +2,30 @@
 
 An ultralightweight, encrypted local dashboard that unifies your MTN 5G outdoor unit (ZTE G5FA) and indoor WiFi router (ZTE MF296A) into one clean interface. Works on macOS, Windows, Linux, and mobile phones over your home WiFi.
 
+## Screenshots
+
+### Live overview and 3 hop connection check
+
+![O-I-DU live overview dashboard](docs/screenshots/overview.png)
+
+### Connected devices and live per device traffic
+
+![O-I-DU connected devices and traffic monitor](docs/screenshots/devices.png)
+
+### SMS inbox and verification code catcher
+
+![O-I-DU SMS inbox and OTP catcher](docs/screenshots/messages.png)
+
+### One click calibrated setup explanation modal
+
+![O-I-DU calibrated setup modal](docs/screenshots/calibration.png)
+
+### Mobile home WiFi view (PWA)
+
+<p>
+  <img src="docs/screenshots/mobile.png" alt="O-I-DU mobile PWA view" width="320" />
+</p>
+
 ## What it does
 
 - **Unified live overview**: Streams real time download speed, upload speed, 5G and 4G signal quality, uptime, monthly data usage, and connected device counts every 2 seconds over Server Sent Events with no page reloads.
