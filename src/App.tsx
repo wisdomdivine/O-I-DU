@@ -421,34 +421,45 @@ export default function App() {
         aria-label="Primary navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ECECE8] bg-white/95 px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-full bg-[#F8F8F6] p-1">
-          {TABS.map((item) => {
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setTab(item.key)}
-                className={`relative rounded-full py-2.5 text-center text-xs font-semibold transition-colors ${
-                  active ? "text-[#0A0A0A]" : "text-[#6B6B66]"
-                }`}
-              >
-                {active ? (
-                  <motion.span
-                    layoutId="activeMobileNavPill"
-                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                    className="absolute inset-0 rounded-full bg-[#FFCC00]"
-                  />
-                ) : null}
-                <span className="relative z-10 inline-flex items-center justify-center gap-1">
-                  {item.label}
-                  {item.key === "messages" && unreadSms > 0 ? (
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0A0A0A]" />
+        <div className="no-scrollbar mx-auto w-fit max-w-full overflow-x-auto overscroll-x-contain rounded-full bg-[#F8F8F6] p-1">
+          <div className="flex flex-nowrap items-center gap-1">
+            {TABS.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={(e) => {
+                    setTab(item.key);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      block: "nearest",
+                      inline: "center",
+                    });
+                  }}
+                  className={`relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-2.5 text-xs font-semibold transition-colors ${
+                    active ? "text-[#0A0A0A]" : "text-[#6B6B66]"
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="activeMobileNavPill"
+                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-full bg-[#FFCC00]"
+                    />
                   ) : null}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    {item.label}
+                    {item.key === "messages" && unreadSms > 0 ? (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0A0A0A] px-1 text-[10px] font-semibold text-white">
+                        {unreadSms}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </nav>
 
