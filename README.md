@@ -11,6 +11,7 @@ An ultralightweight, encrypted local dashboard that unifies your MTN 5G outdoor 
 - **Balance checks (USSD)**: Runs quick MTN USSD codes (`*323#`, `*461*4#`, `*310#`, `*123*1*1#`, or custom codes) and saves encrypted reply history locally.
 - **Connected devices and per device traffic**: Lists active WiFi and wired devices from the indoor router with 5 GHz and 2.4 GHz band detection, live download and upload speeds, total data consumed per device (tracked past ZTE's 2.15 GB 32 bit counter limit), friendly nicknames, and WiFi access pause controls.
 - **Guest WiFi QR and equipment controls**: Displays scannable QR codes and revealable passwords for both WiFi bands, a 3 hop latency check (Indoor WiFi, Outdoor unit, Internet), and separate restart controls for each box.
+- **One click calibrated setup and revert**: Audits 8 speed, WiFi channel, reach, and firewall settings across both routers, explains each in plain language behind an info modal, saves an AES 256 GCM encrypted backup snapshot before applying, and provides a one click Revert button if anything feels off.
 - **Phone access on home WiFi (PWA)**: Opt in toggle in Settings lets you open O-I-DU from your iPhone or Android phone on the same WiFi by scanning a QR code and adding it to your home screen.
 
 ## Security

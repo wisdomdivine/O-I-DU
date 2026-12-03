@@ -229,6 +229,25 @@ export interface LatencyReport {
   summary: string;
 }
 
+export interface CalibrationItem {
+  id: string;
+  unit: "Outdoor antenna" | "Indoor WiFi";
+  title: string;
+  explanation: string;
+  currentLabel: string;
+  targetLabel: string;
+  alreadyOptimal: boolean;
+}
+
+export interface CalibrationState {
+  items: CalibrationItem[];
+  changesNeeded: number;
+  allOptimal: boolean;
+  hasSnapshot: boolean;
+  snapshotAppliedAt: number | null;
+  snapshotChangedCount: number;
+}
+
 class ApiError extends Error {
   status: number;
   locked?: boolean;
@@ -340,6 +359,17 @@ export const api = {
       body: JSON.stringify({ enabled }),
     }),
   getLatency: () => request<LatencyReport>("/api/latency"),
+  getCalibration: () => request<CalibrationState>("/api/calibration"),
+  applyCalibration: () =>
+    request<{ ok: boolean; applied: string[]; errors: string[]; state: CalibrationState }>(
+      "/api/calibration/apply",
+      { method: "POST" }
+    ),
+  revertCalibration: () =>
+    request<{ ok: boolean; restored: string[]; errors: string[]; state: CalibrationState }>(
+      "/api/calibration/revert",
+      { method: "POST" }
+    ),
   reboot: (target: "idu" | "odu") =>
     request<{ ok: boolean; target: "idu" | "odu" }>("/api/reboot", {
       method: "POST",

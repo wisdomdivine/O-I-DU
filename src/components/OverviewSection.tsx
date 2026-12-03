@@ -5,6 +5,7 @@ import { RefreshIcon } from "@hugeicons/core-free-icons";
 import { api, type LatencyReport, type OverviewResponse, type PlanConfig } from "../lib/api";
 import { describeNetworkMode, formatDuration } from "../lib/format";
 import { AnimatedNumber, MiniSparkline } from "./ui/AnimatedNumber";
+import { CalibrationStrip } from "./CalibrationStrip";
 import { PlanCard } from "./PlanCard";
 import { SignalHealthCard } from "./SignalHealthCard";
 import { UsageTrendChart } from "./UsageTrendChart";
@@ -232,6 +233,9 @@ export function OverviewSection({
           </div>
         </div>
       </motion.section>
+
+      {/* One-click calibrated setup bar with info modal and revert */}
+      <CalibrationStrip />
 
       {/* Main row: wider Usage Trend Chart + Plan Card */}
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">

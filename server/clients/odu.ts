@@ -628,6 +628,30 @@ class OduClient {
     );
   }
 
+  public async getNetworkSelection(): Promise<{ netSelect: string; netSelectMode: string }> {
+    const res = await this.authedUbus((stok) => [
+      this.buildCall(stok, "zte_nwinfo_api", "nwinfo_get_netinfo", {}),
+    ]);
+    const net = res[0]?.result?.[1] ?? {};
+    return {
+      netSelect: toStr(net.net_select || "NETWORK_auto"),
+      netSelectMode: toStr(net.net_select_mode || "auto_select"),
+    };
+  }
+
+  public async setNetworkSelection(netSelect: string): Promise<{ ok: boolean }> {
+    const res = await this.authedUbus(
+      (stok) => [
+        this.buildCall(stok, "zte_nwinfo_api", "nwinfo_set_netselect", {
+          net_select: netSelect,
+        }),
+      ],
+      true,
+      10_000
+    );
+    return { ok: !res[0]?.error && (!res[0]?.result || res[0].result[0] === 0) };
+  }
+
   public async reboot(): Promise<{ ok: boolean }> {
     const res = await this.authedUbus(
       (stok) => [

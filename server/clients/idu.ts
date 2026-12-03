@@ -517,6 +517,147 @@ class IduClient {
     };
   }
 
+  public async getCalibrationRaw(): Promise<{
+    wifiCoverage: string;
+    autoOptimizeChannel: string;
+    upnpEnabled: string;
+    dmzEnabled: string;
+    dmzIp: string;
+    remoteManagement: string;
+    wanPingFilter: string;
+    chip0: {
+      countryCode: string;
+      channel: string;
+      bandWidth: string;
+      band: string;
+      wirelessMode: string;
+    };
+    chip1: {
+      countryCode: string;
+      channel: string;
+      bandWidth: string;
+      band: string;
+      wirelessMode: string;
+    };
+  }> {
+    await this.ensureSession();
+    const [covRes, autoOptRes, chipRes, flagsRes] = await Promise.all([
+      this.goformGet({ cmd: "queryWiFiCoverage" }),
+      this.goformGet({ cmd: "queryAutoOptimizeWiFiChannelStatus" }),
+      this.goformGet({ cmd: "queryWiFiChipAdvancedInfo" }),
+      this.goformGet({
+        cmd: "upnpEnabled,DMZEnable,DMZIPAddress,RemoteManagement,WANPingFilter",
+        multi_data: "1",
+      }),
+    ]);
+
+    const chips = Array.isArray(chipRes.ResponseList)
+      ? (chipRes.ResponseList as Record<string, unknown>[])
+      : [];
+    const c0 = chips.find((x) => String(x.ChipIndex) === "0") ?? {};
+    const c1 = chips.find((x) => String(x.ChipIndex) === "1") ?? {};
+
+    return {
+      wifiCoverage: String(covRes.WiFiCoverage || "long_mode"),
+      autoOptimizeChannel: String(autoOptRes.EnableOption === "1" ? "1" : "0"),
+      upnpEnabled: String(flagsRes.upnpEnabled === "1" ? "1" : "0"),
+      dmzEnabled: String(flagsRes.DMZEnable === "1" ? "1" : "0"),
+      dmzIp: String(flagsRes.DMZIPAddress || ""),
+      remoteManagement: String(flagsRes.RemoteManagement === "1" ? "1" : "0"),
+      wanPingFilter: String(flagsRes.WANPingFilter === "1" ? "1" : "0"),
+      chip0: {
+        countryCode: String(c0.CountryCode || "NG"),
+        channel: String(c0.Channel || "0"),
+        bandWidth: String(c0.BandWidth || "0"),
+        band: String(c0.Band || "b"),
+        wirelessMode: String(c0.WirelessMode || "4"),
+      },
+      chip1: {
+        countryCode: String(c1.CountryCode || "NG"),
+        channel: String(c1.Channel || "0"),
+        bandWidth: String(c1.BandWidth || "4"),
+        band: String(c1.Band || "a"),
+        wirelessMode: String(c1.WirelessMode || "6"),
+      },
+    };
+  }
+
+  public async setWifiCoverage(mode: string): Promise<{ ok: boolean }> {
+    await this.ensureSession();
+    const res = await this.goformPost({
+      goformId: "setWiFiCoverage",
+      WiFiCoverage: mode,
+    });
+    return { ok: String(res.result ?? "") === "success" || Boolean(res) };
+  }
+
+  public async setAutoOptimizeChannel(enabled: boolean, runNow = false): Promise<{ ok: boolean }> {
+    await this.ensureSession();
+    const res = await this.goformPost({
+      goformId: "enableOptimizeWiFiChannelAutomatically",
+      EnableOption: enabled ? "1" : "0",
+    });
+    if (enabled && runNow) {
+      await this.goformPost({ goformId: "optimizeWiFiChannelManually" }).catch(() => {});
+    }
+    return { ok: String(res.result ?? "") === "success" || Boolean(res) };
+  }
+
+  public async setWifiChipBandwidth(params: {
+    chipIndex: "0" | "1";
+    countryCode: string;
+    channel: string;
+    bandWidth: string;
+    band: string;
+    wirelessMode: string;
+  }): Promise<{ ok: boolean }> {
+    await this.ensureSession();
+    const res = await this.goformPost({
+      goformId: "setWiFiChipAdvancedInfo",
+      ChipIndex: params.chipIndex,
+      WirelessMode: params.wirelessMode,
+      CountryCode: params.countryCode,
+      Channel: params.channel,
+      BandWidth: params.bandWidth,
+      Band: params.band,
+    });
+    return { ok: String(res.result ?? "") === "success" || Boolean(res) };
+  }
+
+  public async setUpnp(enabled: boolean): Promise<{ ok: boolean }> {
+    await this.ensureSession();
+    const res = await this.goformPost({
+      goformId: "UPNP_SETTING",
+      upnp_setting_option: enabled ? "1" : "0",
+    });
+    return { ok: String(res.result ?? "") === "success" || Boolean(res) };
+  }
+
+  public async setDmz(enabled: boolean, ipAddress = ""): Promise<{ ok: boolean }> {
+    await this.ensureSession();
+    const payload: Record<string, string> = {
+      goformId: "DMZ_SETTING",
+      DMZEnabled: enabled ? "1" : "0",
+    };
+    if (enabled && ipAddress) payload.DMZIPAddress = ipAddress;
+    const res = await this.goformPost(payload);
+    return { ok: String(res.result ?? "") === "success" || Boolean(res) };
+  }
+
+  public async setSystemSecurity(remoteManagement: boolean, wanPingAllowed: boolean): Promise<{ ok: boolean }> {
+    await this.ensureSession();
+    const r = remoteManagement ? "1" : "0";
+    const p = wanPingAllowed ? "1" : "0";
+    const res = await this.goformPost({
+      goformId: "FW_SYS",
+      remoteManagementEnabled: r,
+      pingFrmWANFilterEnabled: p,
+      RemoteManagement: r,
+      WANPingFilter: p,
+    });
+    return { ok: String(res.result ?? "") === "success" || Boolean(res) };
+  }
+
   public async reboot(): Promise<{ ok: boolean }> {
     await this.ensureSession();
     const res = await this.goformPost({ goformId: "REBOOT_DEVICE" });

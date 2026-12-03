@@ -116,6 +116,13 @@ export function getDb(): DatabaseSync {
       notes TEXT NOT NULL DEFAULT '',
       updated_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS calibration_snapshots (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      snapshot_enc TEXT NOT NULL,
+      applied_at INTEGER NOT NULL,
+      changed_count INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   dbInstance = db;
@@ -724,4 +731,48 @@ export function updatePlanConfig(input: Omit<PlanConfig, "updatedAt">): PlanConf
     updatedAt
   );
   return { ...input, updatedAt };
+}
+
+// --- Encrypted Calibration Backup Snapshot ---
+
+export function saveCalibrationSnapshot(snapshot: unknown, changedCount: number): number {
+  const db = getDb();
+  const appliedAt = Date.now();
+  const enc = encryptText(JSON.stringify(snapshot), "calibration:snapshot:v1");
+  db.prepare(
+    `INSERT INTO calibration_snapshots (id, snapshot_enc, applied_at, changed_count)
+     VALUES (1, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       snapshot_enc = excluded.snapshot_enc,
+       applied_at = excluded.applied_at,
+       changed_count = excluded.changed_count`
+  ).run(enc, appliedAt, changedCount);
+  return appliedAt;
+}
+
+export function getCalibrationSnapshot<T>(): {
+  snapshot: T;
+  appliedAt: number;
+  changedCount: number;
+} | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT snapshot_enc, applied_at, changed_count FROM calibration_snapshots WHERE id = 1")
+    .get() as { snapshot_enc: string; applied_at: number; changed_count: number } | undefined;
+  if (!row) return null;
+  try {
+    const parsed = JSON.parse(decryptText(row.snapshot_enc, "calibration:snapshot:v1")) as T;
+    return {
+      snapshot: parsed,
+      appliedAt: row.applied_at,
+      changedCount: row.changed_count,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearCalibrationSnapshot(): void {
+  const db = getDb();
+  db.prepare("DELETE FROM calibration_snapshots WHERE id = 1").run();
 }

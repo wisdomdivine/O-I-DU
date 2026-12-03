@@ -39,6 +39,11 @@ import {
   SESSION_COOKIE_NAME,
   verifySessionToken,
 } from "../security/session.js";
+import {
+  applyCalibration,
+  getCalibrationState,
+  revertCalibration,
+} from "../services/calibration.js";
 import { extractLatestOtp, parsePlanFromSms, runTelemetrySample } from "../services/collector.js";
 import { getLanStatus, startLanListener, stopLanListener } from "../services/lan.js";
 import { runLatencyCheck } from "../services/latency.js";
@@ -765,6 +770,43 @@ export function createApiRoutes(): Hono {
   api.get("/latency", async (c) => {
     const report = await runLatencyCheck();
     return c.json(report);
+  });
+
+  // --- One-Click Calibrated Setup + Encrypted Snapshot Revert ---
+  api.get("/calibration", async (c) => {
+    try {
+      const state = await getCalibrationState();
+      return c.json(state);
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : "Could not inspect router settings" },
+        502
+      );
+    }
+  });
+
+  api.post("/calibration/apply", async (c) => {
+    try {
+      const result = await applyCalibration();
+      return c.json(result);
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : "Could not apply calibrated settings" },
+        502
+      );
+    }
+  });
+
+  api.post("/calibration/revert", async (c) => {
+    try {
+      const result = await revertCalibration();
+      return c.json(result);
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : "Could not restore previous settings" },
+        400
+      );
+    }
   });
 
   // --- Dual Reboot ---
