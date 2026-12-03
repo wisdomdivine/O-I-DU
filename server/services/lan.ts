@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import os from "node:os";
 import type { ServerType } from "@hono/node-server";
 import { serve } from "@hono/node-server";

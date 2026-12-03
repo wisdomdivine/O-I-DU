@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
   const gb = bytes / 1_000_000_000;

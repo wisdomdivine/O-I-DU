@@ -85,6 +85,14 @@ This runs the single lightweight server on `http://127.0.0.1:4719` (override the
 - React, TypeScript, Tailwind CSS, Framer Motion, Hugeicons, Inter typography
 - Hono on Node.js with built in `node:sqlite` and `node:crypto`
 
+## License and copyright
+
+Copyright (c) 2026 Wisdom (@wisdomdivine). All rights reserved under the terms of the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).
+
+- Personal use, learning, and home hosting are free.
+- Any fork, redistribution, or rebranded copy must preserve the original copyright notices, the [NOTICE](NOTICE) file, and the [LICENSE](LICENSE) file, and must clearly state what was changed.
+- Any modified version that is distributed or served over a network must release its complete corresponding source code under AGPL-3.0.
+
 ## Disclaimer
 
 O-I-DU is an independent, unofficial open source tool built for personal home router management. It is not affiliated with, endorsed by, or connected to MTN Group, MTN Nigeria, or ZTE Corporation. All trademarks and logos belong to their respective owners.

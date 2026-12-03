@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import type { MiddlewareHandler } from "hono";
 import { parseCookie, SESSION_COOKIE_NAME, verifySessionToken } from "./session.js";
 import { getAppLockState, hasEncryptedSecret } from "../db/store.js";

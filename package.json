@@ -1,6 +1,14 @@
 {
   "name": "o-i-du",
   "version": "1.0.0",
+  "description": "Ultralightweight encrypted local dashboard unifying MTN 5G outdoor (ZTE G5FA) and indoor WiFi (ZTE MF296A) routers.",
+  "license": "AGPL-3.0-only",
+  "author": "Wisdom (@wisdomdivine) (https://github.com/wisdomdivine)",
+  "homepage": "https://github.com/wisdomdivine/O-I-DU#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wisdomdivine/O-I-DU.git"
+  },
   "private": true,
   "type": "module",
   "engines": {

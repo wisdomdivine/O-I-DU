@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";

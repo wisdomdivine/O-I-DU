@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import fs from "node:fs";
 import path from "node:path";
 import { serve } from "@hono/node-server";

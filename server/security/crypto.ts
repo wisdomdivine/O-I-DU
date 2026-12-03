@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

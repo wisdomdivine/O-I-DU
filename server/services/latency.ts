@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Wisdom (@wisdomdivine)
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { getRouterHosts } from "../db/store.js";
