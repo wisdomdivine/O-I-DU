@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-mtn: #ffcc00;
+  --color-mtn-hover: #f2c200;
+  --color-mtn-soft: #fff9db;
+  --color-ink: #0a0a0a;
+  --color-muted: #6b6b66;
+  --color-surface: #f8f8f6;
+  --color-hairline: #ecece8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    background-color: #ffffff;
+    color: var(--color-ink);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    letter-spacing: -0.03em;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.45;
+    background-color: #ffffff;
+    color: var(--color-ink);
+  }
+
+  h1 {
+    letter-spacing: -0.05em;
+    font-weight: 600;
+    line-height: 1.05;
+  }
+
+  h2,
+  h3 {
+    letter-spacing: -0.03em;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  button {
+    cursor: pointer;
+    letter-spacing: -0.03em;
+  }
+
+  input,
+  textarea {
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+}
+
+.metric-display {
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle clean scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e2e2dd;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #ccccca;
+}
