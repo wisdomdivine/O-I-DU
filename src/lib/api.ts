@@ -123,8 +123,10 @@ export interface OverviewResponse {
   };
 }
 
+export type UsageTrendRange = "24h" | "7d" | "30d" | "all";
+
 export interface UsageTrendResponse {
-  range: "24h" | "7d" | "30d";
+  range: UsageTrendRange;
   points: Array<{
     bucket: string;
     label: string;
@@ -313,7 +315,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getOverview: () => request<OverviewResponse>("/api/overview"),
-  getUsageTrend: (range: "24h" | "7d" | "30d") =>
+  getUsageTrend: (range: UsageTrendRange) =>
     request<UsageTrendResponse>(`/api/usage/trend?range=${range}`),
   updatePlan: (payload: Omit<PlanConfig, "updatedAt">) =>
     request<PlanConfig>("/api/plan", {
@@ -321,9 +323,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   syncPlanFromSms: () =>
-    request<{ plan: PlanConfig; foundExpiry: boolean; foundPhone: boolean }>("/api/plan/sync-sms", {
-      method: "POST",
-    }),
+    request<{ plan: PlanConfig; foundExpiry: boolean; foundPhone: boolean; renewed?: boolean }>(
+      "/api/plan/sync-sms",
+      {
+        method: "POST",
+      }
+    ),
   getSms: () => request<SmsResponse>("/api/sms"),
   sendSms: (number: string, message: string) =>
     request<{ ok: boolean }>("/api/sms/send", {

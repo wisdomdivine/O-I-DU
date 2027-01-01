@@ -47,7 +47,11 @@ import {
   getCalibrationState,
   revertCalibration,
 } from "../services/calibration.js";
-import { extractLatestOtp, parsePlanFromSms, runTelemetrySample } from "../services/collector.js";
+import {
+  autoSyncPlanFromSms,
+  extractLatestOtp,
+  runTelemetrySample,
+} from "../services/collector.js";
 import { getLanStatus, startLanListener, stopLanListener } from "../services/lan.js";
 import { runLatencyCheck } from "../services/latency.js";
 
@@ -452,7 +456,7 @@ export function createApiRoutes(): Hono {
       });
     }
 
-    const plan = getPlanConfig();
+    const { plan } = await autoSyncPlanFromSms().catch(() => ({ plan: getPlanConfig() }));
     const signalHistory = getSignalHistory(36);
     const hosts = getRouterHosts();
     const { backend } = getMasterKey();
@@ -483,7 +487,8 @@ export function createApiRoutes(): Hono {
   // --- Usage Trend ---
   api.get("/usage/trend", (c) => {
     const raw = c.req.query("range");
-    const range: "24h" | "7d" | "30d" = raw === "24h" || raw === "7d" || raw === "30d" ? raw : "7d";
+    const range: "24h" | "7d" | "30d" | "all" =
+      raw === "24h" || raw === "7d" || raw === "30d" || raw === "all" ? raw : "7d";
     return c.json({
       range,
       ...getUsageTrend(range),
@@ -505,29 +510,12 @@ export function createApiRoutes(): Hono {
 
   api.post("/plan/sync-sms", async (c) => {
     try {
-      const messages = getEncryptedSecret("odu_password")
-        ? await oduClient.getSmsMessages()
-        : getEncryptedSmsCache().map((m) => ({ ...m, direction: "incoming" as const }));
-
-      const parsed = parsePlanFromSms(messages);
-      const current = getPlanConfig();
-      const next = updatePlanConfig({
-        planName: parsed.planName ?? current.planName,
-        phoneNumber: parsed.phoneNumber ?? current.phoneNumber,
-        isUnlimited: parsed.isUnlimited ?? current.isUnlimited,
-        quotaGb: parsed.quotaGb !== undefined ? parsed.quotaGb : current.quotaGb,
-        purchaseDate: parsed.purchaseDate ?? current.purchaseDate,
-        expiryDate: parsed.expiryDate ?? current.expiryDate,
-        source: parsed.expiryDate ? "sms" : current.source,
-        notes: parsed.matchedMessage
-          ? "Updated from MTN inbox message"
-          : current.notes,
-      });
-
+      const result = await autoSyncPlanFromSms(undefined, true);
       return c.json({
-        plan: next,
-        foundExpiry: Boolean(parsed.expiryDate),
-        foundPhone: Boolean(parsed.phoneNumber),
+        plan: result.plan,
+        foundExpiry: result.foundExpiry,
+        foundPhone: result.foundPhone,
+        renewed: result.renewed,
       });
     } catch (err) {
       return c.json(
@@ -561,6 +549,7 @@ export function createApiRoutes(): Hono {
           tag: m.tag,
         }))
       );
+      void autoSyncPlanFromSms(messages).catch(() => {});
       return c.json({
         messages,
         latestOtp: extractLatestOtp(messages),

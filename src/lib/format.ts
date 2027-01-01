@@ -3,6 +3,8 @@
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
+  const tb = bytes / 1_000_000_000_000;
+  if (tb >= 1) return `${tb.toFixed(2)} TB`;
   const gb = bytes / 1_000_000_000;
   if (gb >= 100) return `${gb.toFixed(0)} GB`;
   if (gb >= 1) return `${gb.toFixed(2)} GB`;

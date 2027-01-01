@@ -275,10 +275,12 @@ export function recordUsageSample(input: {
     Math.max(0, Math.round(input.txSpeedBps))
   );
 
-  // Retain 90 days of samples to keep SQLite tiny
-  const cutoff = now - 90 * 24 * 60 * 60 * 1000;
+  // Retain 365 days of samples for all-time trend views while keeping SQLite small
+  const cutoff = now - 365 * 24 * 60 * 60 * 1000;
   db.prepare("DELETE FROM usage_samples WHERE ts < ?").run(cutoff);
 }
+
+export type UsageTrendRange = "24h" | "7d" | "30d" | "all";
 
 export interface UsageTrendPoint {
   bucket: string;
@@ -287,7 +289,12 @@ export interface UsageTrendPoint {
   cumulativeBytes: number;
 }
 
-export function getUsageTrend(range: "24h" | "7d" | "30d"): {
+function startOfLocalDay(ts: number): Date {
+  const d = new Date(ts);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export function getUsageTrend(range: UsageTrendRange): {
   points: UsageTrendPoint[];
   totalPeriodBytes: number;
   dailyAverageBytes: number;
@@ -302,12 +309,19 @@ export function getUsageTrend(range: "24h" | "7d" | "30d"): {
       ? 24 * 60 * 60 * 1000
       : range === "7d"
         ? 7 * 24 * 60 * 60 * 1000
-        : 30 * 24 * 60 * 60 * 1000;
-  const since = now - spanMs;
+        : range === "30d"
+          ? 30 * 24 * 60 * 60 * 1000
+          : null;
 
-  const rows = db
-    .prepare("SELECT ts, total_bytes, delta_bytes FROM usage_samples WHERE ts >= ? ORDER BY ts ASC")
-    .all(since) as Array<{ ts: number; total_bytes: number; delta_bytes: number }>;
+  const rows = (
+    spanMs !== null
+      ? db
+          .prepare("SELECT ts, total_bytes, delta_bytes FROM usage_samples WHERE ts >= ? ORDER BY ts ASC")
+          .all(now - spanMs)
+      : db
+          .prepare("SELECT ts, total_bytes, delta_bytes FROM usage_samples ORDER BY ts ASC")
+          .all()
+  ) as Array<{ ts: number; total_bytes: number; delta_bytes: number }>;
 
   const latest = db
     .prepare("SELECT total_bytes FROM usage_samples ORDER BY ts DESC LIMIT 1")
@@ -315,7 +329,9 @@ export function getUsageTrend(range: "24h" | "7d" | "30d"): {
 
   const bucketMap = new Map<string, { label: string; bytes: number; cumulativeBytes: number }>();
 
-  // Pre-seed buckets so chart always has clean continuous timeline
+  let useWeeklyBuckets = false;
+  let allStartMs = now - 7 * 86400 * 1000;
+
   if (range === "24h") {
     for (let i = 23; i >= 0; i--) {
       const d = new Date(now - i * 3600 * 1000);
@@ -323,7 +339,7 @@ export function getUsageTrend(range: "24h" | "7d" | "30d"): {
       const label = d.toLocaleTimeString("en-US", { hour: "numeric", hour12: true });
       bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
     }
-  } else {
+  } else if (range === "7d" || range === "30d") {
     const days = range === "7d" ? 7 : 30;
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(now - i * 86400 * 1000);
@@ -331,14 +347,44 @@ export function getUsageTrend(range: "24h" | "7d" | "30d"): {
       const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
       bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
     }
+  } else {
+    // All time: build continuous daily buckets (or weekly if > 60 days) from first sample to today
+    const firstTs = rows.length > 0 ? rows[0].ts : now;
+    const firstDay = startOfLocalDay(firstTs);
+    const today = startOfLocalDay(now);
+    allStartMs = firstDay.getTime();
+    const totalDays = Math.max(1, Math.round((today.getTime() - firstDay.getTime()) / 86400_000) + 1);
+    useWeeklyBuckets = totalDays > 60;
+
+    if (useWeeklyBuckets) {
+      const stepMs = 7 * 86400_000;
+      for (let t = firstDay.getTime(); t <= today.getTime(); t += stepMs) {
+        const d = new Date(t);
+        const key = `w-${Math.floor((t - allStartMs) / stepMs)}`;
+        const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
+      }
+    } else {
+      for (let i = 0; i < totalDays; i++) {
+        const d = new Date(firstDay.getTime() + i * 86400_000);
+        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
+      }
+    }
   }
 
   for (const row of rows) {
     const d = new Date(row.ts);
-    const key =
-      range === "24h"
-        ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`
-        : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    let key: string;
+    if (range === "24h") {
+      key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+    } else if (range === "all" && useWeeklyBuckets) {
+      const idx = Math.max(0, Math.floor((startOfLocalDay(row.ts).getTime() - allStartMs) / (7 * 86400_000)));
+      key = `w-${idx}`;
+    } else {
+      key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    }
     const entry = bucketMap.get(key);
     if (entry) {
       entry.bytes += row.delta_bytes;
@@ -356,15 +402,24 @@ export function getUsageTrend(range: "24h" | "7d" | "30d"): {
   const latestMonthlyBytes = latest?.total_bytes ?? 0;
   const totalPeriodBytes = points.reduce((acc, p) => acc + p.bytes, 0);
 
-  // Estimate daily average from plan activation or sampled active days
-  const plan = getPlanConfig();
-  const startMs = Date.parse(plan.purchaseDate);
-  const daysActive = Number.isFinite(startMs)
-    ? Math.max(1, (now - startMs) / (24 * 60 * 60 * 1000))
-    : Math.max(1, new Date().getDate());
+  // Calculate daily average strictly for the selected range based on actual elapsed tracked days
+  let elapsedDaysInRange = 1;
+  if (range === "24h") {
+    elapsedDaysInRange = 1;
+  } else if (rows.length > 0) {
+    const maxDays = range === "7d" ? 7 : range === "30d" ? 30 : 3650;
+    const observedDays = (now - rows[0].ts) / (24 * 60 * 60 * 1000);
+    elapsedDaysInRange = Math.min(maxDays, Math.max(1, observedDays));
+  } else {
+    elapsedDaysInRange = range === "7d" ? 7 : 30;
+  }
 
   const dailyAverageBytes =
-    latestMonthlyBytes > 0 ? Math.round(latestMonthlyBytes / daysActive) : Math.round(totalPeriodBytes / (range === "24h" ? 1 : range === "7d" ? 7 : 30));
+    totalPeriodBytes > 0
+      ? Math.round(totalPeriodBytes / elapsedDaysInRange)
+      : latestMonthlyBytes > 0
+        ? Math.round(latestMonthlyBytes / Math.max(1, new Date().getDate()))
+        : 0;
 
   const projectedMonthlyBytes = dailyAverageBytes * 30;
 

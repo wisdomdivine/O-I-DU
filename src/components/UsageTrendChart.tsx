@@ -3,15 +3,23 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { api, type UsageTrendResponse } from "../lib/api";
+import { api, type UsageTrendRange, type UsageTrendResponse } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { CustomDropdown, type DropdownOption } from "./ui/CustomDropdown";
 
-const RANGE_OPTIONS: DropdownOption<"24h" | "7d" | "30d">[] = [
+const RANGE_OPTIONS: DropdownOption<UsageTrendRange>[] = [
   { value: "24h", label: "Past 24 hours", description: "Hourly data consumption" },
   { value: "7d", label: "Past 7 days", description: "Daily data consumption" },
   { value: "30d", label: "Past 30 days", description: "Full month view" },
+  { value: "all", label: "All time", description: "Complete tracked history" },
 ];
+
+const RANGE_SUBLABELS: Record<UsageTrendRange, string> = {
+  "24h": "used in past 24 hours",
+  "7d": "used in past 7 days",
+  "30d": "used in past 30 days",
+  all: "used all time",
+};
 
 interface UsageTrendChartProps {
   liveMonthlyBytes: number;
@@ -19,7 +27,7 @@ interface UsageTrendChartProps {
 }
 
 export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChartProps) {
-  const [range, setRange] = useState<"24h" | "7d" | "30d">("7d");
+  const [range, setRange] = useState<UsageTrendRange>("7d");
   const [data, setData] = useState<UsageTrendResponse | null>(null);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
@@ -81,7 +89,10 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
   }, [linePath, coords]);
 
   const activePoint = hoveredIdx !== null ? coords[hoveredIdx] : null;
-  const monthlyDisplay = liveMonthlyBytes > 0 ? liveMonthlyBytes : (data?.latestMonthlyBytes ?? 0);
+  const periodBytes = data?.totalPeriodBytes ?? 0;
+  const headlineBytes =
+    periodBytes > 0 ? periodBytes : liveMonthlyBytes > 0 ? liveMonthlyBytes : (data?.latestMonthlyBytes ?? 0);
+  const headlineLabel = periodBytes > 0 ? RANGE_SUBLABELS[range] : "used this month";
 
   function handleTouchScrub(clientX: number, rect: DOMRect) {
     if (coords.length === 0 || rect.width <= 0) return;
@@ -102,15 +113,15 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
           <p className="text-sm font-medium text-[#6B6B66]">Data usage trend</p>
           <div className="mt-3 flex flex-wrap items-baseline gap-3 sm:gap-4">
             <span className="metric-display text-3xl text-[#0A0A0A] sm:text-4xl">
-              {activePoint ? formatBytes(activePoint.point.bytes) : formatBytes(monthlyDisplay)}
+              {activePoint ? formatBytes(activePoint.point.bytes) : formatBytes(headlineBytes)}
             </span>
             <span className="text-sm text-[#6B6B66]">
-              {activePoint ? activePoint.point.label : "used this month"}
+              {activePoint ? activePoint.point.label : headlineLabel}
             </span>
           </div>
         </div>
 
-        <div className="w-40 sm:w-44">
+        <div className="w-44 sm:w-48">
           <CustomDropdown
             compact
             value={range}
@@ -158,7 +169,7 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
 
           {areaPath ? (
             <motion.path
-              key={`area-${range}`}
+              key={`area-${range}-${data?.sampleCount ?? 0}`}
               d={areaPath}
               fill="url(#mtnUsageFill)"
               initial={{ opacity: 0 }}
@@ -169,7 +180,7 @@ export function UsageTrendChart({ liveMonthlyBytes, refreshKey }: UsageTrendChar
 
           {linePath ? (
             <motion.path
-              key={`line-${range}`}
+              key={`line-${range}-${data?.sampleCount ?? 0}`}
               d={linePath}
               fill="none"
               stroke="#0A0A0A"

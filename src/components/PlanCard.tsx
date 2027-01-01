@@ -47,9 +47,12 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
   const [durationPreset, setDurationPreset] = useState("30");
 
   const remaining = daysUntil(plan.expiryDate);
+  const isExpired = remaining <= 0;
   const totalDays = daysBetween(plan.purchaseDate, plan.expiryDate);
-  const elapsed = Math.min(totalDays, Math.max(0, totalDays - remaining));
-  const progressPct = Math.min(100, Math.max(4, Math.round((elapsed / totalDays) * 100)));
+  const elapsed = isExpired ? totalDays : Math.min(totalDays, Math.max(0, totalDays - remaining));
+  const progressPct = isExpired
+    ? 100
+    : Math.min(100, Math.max(4, Math.round((elapsed / totalDays) * 100)));
 
   function openEditor() {
     setPlanName(plan.planName);
@@ -70,9 +73,11 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
       const res = await api.syncPlanFromSms();
       onUpdated(res.plan);
       setFeedback(
-        res.foundExpiry
-          ? "Updated plan dates from your MTN messages"
-          : "Checked messages. No expiry date text found yet"
+        res.renewed
+          ? "Plan renewed and cycle dates updated from MTN SMS"
+          : res.foundExpiry
+            ? "Checked MTN messages. Plan dates are already up to date"
+            : "Checked MTN messages. No renewal confirmation SMS found yet"
       );
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Could not read messages right now");
@@ -167,16 +172,35 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
               className="mt-7 space-y-6"
             >
               <div className="flex items-baseline justify-between gap-4">
-                <div>
-                  <span className="metric-display text-4xl text-[#0A0A0A]">
-                    {remaining > 0 ? remaining : 0}
-                  </span>
-                  <span className="ml-2 text-sm text-[#6B6B66]">
-                    {remaining === 1 ? "day left" : "days left"}
-                  </span>
-                </div>
-                <span className="rounded-full bg-[#FFF9DB] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
-                  {plan.isUnlimited ? "Unlimited" : `${plan.quotaGb ?? 0} GB`}
+                {isExpired ? (
+                  <div>
+                    <span className="text-2xl font-semibold tracking-[-0.03em] text-[#DC2626]">
+                      Plan expired
+                    </span>
+                    <p className="mt-1 text-xs text-[#6B6B66]">
+                      No renewal SMS detected since {formatHumanDate(plan.expiryDate)}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="metric-display text-4xl text-[#0A0A0A]">{remaining}</span>
+                    <span className="ml-2 text-sm text-[#6B6B66]">
+                      {remaining === 1 ? "day left" : "days left"}
+                    </span>
+                  </div>
+                )}
+                <span
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                    isExpired
+                      ? "bg-[#FEF2F2] text-[#DC2626]"
+                      : "bg-[#FFF9DB] text-[#0A0A0A]"
+                  }`}
+                >
+                  {isExpired
+                    ? "Renewal needed"
+                    : plan.isUnlimited
+                      ? "Unlimited"
+                      : `${plan.quotaGb ?? 0} GB`}
                 </span>
               </div>
 
@@ -187,7 +211,7 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
                   animate={{ width: `${progressPct}%` }}
                   transition={{ type: "spring", stiffness: 200, damping: 28 }}
                   className={`h-full rounded-full ${
-                    remaining <= 3 ? "bg-[#DC2626]" : "bg-[#FFCC00]"
+                    isExpired || remaining <= 3 ? "bg-[#DC2626]" : "bg-[#FFCC00]"
                   }`}
                 />
               </div>
@@ -200,12 +224,31 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#6B6B66]">Renews on</p>
-                  <p className="mt-1 text-sm font-semibold text-[#0A0A0A]">
+                  <p className="text-xs text-[#6B6B66]">
+                    {isExpired ? "Expired on" : "Renews on"}
+                  </p>
+                  <p
+                    className={`mt-1 text-sm font-semibold ${
+                      isExpired ? "text-[#DC2626]" : "text-[#0A0A0A]"
+                    }`}
+                  >
                     {formatHumanDate(plan.expiryDate)}
                   </p>
                 </div>
               </div>
+
+              {isExpired ? (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={handleSyncSms}
+                  disabled={syncing}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FFCC00] px-4 py-2.5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:bg-[#F2C200] disabled:opacity-60"
+                >
+                  <HugeiconsIcon icon={RefreshIcon} size={14} strokeWidth={1.9} />
+                  {syncing ? "Checking MTN SMS..." : "I already renewed, check SMS"}
+                </motion.button>
+              ) : null}
 
               <div className="flex items-center justify-between rounded-2xl border border-[#ECECE8] bg-white px-4 py-3">
                 <div>
@@ -329,9 +372,13 @@ export function PlanCard({ plan, onUpdated }: PlanCardProps) {
 
       {feedback ? (
         <p className="mt-5 text-xs font-medium text-[#6B6B66]">{feedback}</p>
+      ) : !editing && !isExpired && plan.source === "sms" ? (
+        <p className="mt-5 text-xs text-[#6B6B66]">
+          Renewal confirmed from your MTN SMS inbox.
+        </p>
       ) : plan.source === "estimated" && !editing ? (
         <p className="mt-5 text-xs text-[#6B6B66]">
-          Estimated dates. Edit anytime once you confirm your renewal date.
+          Estimated dates. Sync from MTN messages or edit anytime.
         </p>
       ) : null}
     </motion.section>
