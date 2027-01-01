@@ -130,7 +130,47 @@ export function getDb(): DatabaseSync {
 
   dbInstance = db;
   seedDefaultPlanIfEmpty(db);
+  repairCorruptedUsageDeltas(db);
   return db;
+}
+
+function computeSafeDelta(prevTotal: number, currTotal: number): number {
+  if (currTotal >= prevTotal) {
+    return currTotal - prevTotal;
+  }
+  // Only treat as a genuine monthly counter reset when counter drops sharply to a small value
+  if (currTotal < prevTotal * 0.25 && currTotal < 5_000_000_000) {
+    return currTotal;
+  }
+  return 0;
+}
+
+function repairCorruptedUsageDeltas(db: DatabaseSync): void {
+  // Fast check: only run repair if any row has an impossible jitter spike (delta == total > 5 GB)
+  const bad = db
+    .prepare("SELECT 1 as found FROM usage_samples WHERE delta_bytes = total_bytes AND total_bytes > 5000000000 LIMIT 1")
+    .get();
+  if (!bad) return;
+
+  const rows = db
+    .prepare("SELECT id, total_bytes, delta_bytes FROM usage_samples ORDER BY ts ASC, id ASC")
+    .all() as Array<{ id: number; total_bytes: number; delta_bytes: number }>;
+
+  const updateStmt = db.prepare("UPDATE usage_samples SET delta_bytes = ? WHERE id = ?");
+  let prevTotal: number | null = null;
+  db.exec("BEGIN");
+  try {
+    for (const row of rows) {
+      const nextDelta = prevTotal === null ? 0 : computeSafeDelta(prevTotal, row.total_bytes);
+      if (nextDelta !== row.delta_bytes) {
+        updateStmt.run(nextDelta, row.id);
+      }
+      prevTotal = row.total_bytes;
+    }
+    db.exec("COMMIT");
+  } catch {
+    db.exec("ROLLBACK");
+  }
 }
 
 function seedDefaultPlanIfEmpty(db: DatabaseSync): void {
@@ -252,15 +292,7 @@ export function recordUsageSample(input: {
     return;
   }
 
-  let delta = 0;
-  if (last) {
-    if (totalBytes >= last.total_bytes) {
-      delta = totalBytes - last.total_bytes;
-    } else {
-      // Monthly counter reset
-      delta = totalBytes;
-    }
-  }
+  const delta = last ? computeSafeDelta(last.total_bytes, totalBytes) : 0;
 
   db.prepare(
     `INSERT INTO usage_samples (ts, month_rx_bytes, month_tx_bytes, total_bytes, delta_bytes, rx_speed_bps, tx_speed_bps)
@@ -323,95 +355,132 @@ export function getUsageTrend(range: UsageTrendRange): {
           .all()
   ) as Array<{ ts: number; total_bytes: number; delta_bytes: number }>;
 
+  // Fetch the sample immediately before the window so we know the real start time of any gap
+  const prevBeforeWindow =
+    spanMs !== null
+      ? (db
+          .prepare("SELECT ts, total_bytes FROM usage_samples WHERE ts < ? ORDER BY ts DESC LIMIT 1")
+          .get(now - spanMs) as { ts: number; total_bytes: number } | undefined)
+      : undefined;
+
   const latest = db
     .prepare("SELECT total_bytes FROM usage_samples ORDER BY ts DESC LIMIT 1")
     .get() as { total_bytes: number } | undefined;
 
-  const bucketMap = new Map<string, { label: string; bytes: number; cumulativeBytes: number }>();
-
-  let useWeeklyBuckets = false;
-  let allStartMs = now - 7 * 86400 * 1000;
+  const buckets: Array<{
+    key: string;
+    label: string;
+    startMs: number;
+    endMs: number;
+    bytes: number;
+    cumulativeBytes: number;
+  }> = [];
 
   if (range === "24h") {
+    const endHour = new Date(now);
+    endHour.setMinutes(0, 0, 0);
+    const endHourMs = endHour.getTime();
     for (let i = 23; i >= 0; i--) {
-      const d = new Date(now - i * 3600 * 1000);
+      const startMs = endHourMs - i * 3600_000;
+      const d = new Date(startMs);
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
       const label = d.toLocaleTimeString("en-US", { hour: "numeric", hour12: true });
-      bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
+      buckets.push({ key, label, startMs, endMs: startMs + 3600_000, bytes: 0, cumulativeBytes: 0 });
     }
   } else if (range === "7d" || range === "30d") {
     const days = range === "7d" ? 7 : 30;
+    const todayStart = startOfLocalDay(now).getTime();
     for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(now - i * 86400 * 1000);
+      const startMs = todayStart - i * 86400_000;
+      const d = new Date(startMs);
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
       const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
+      buckets.push({ key, label, startMs, endMs: startMs + 86400_000, bytes: 0, cumulativeBytes: 0 });
     }
   } else {
-    // All time: build continuous daily buckets (or weekly if > 60 days) from first sample to today
     const firstTs = rows.length > 0 ? rows[0].ts : now;
-    const firstDay = startOfLocalDay(firstTs);
-    const today = startOfLocalDay(now);
-    allStartMs = firstDay.getTime();
-    const totalDays = Math.max(1, Math.round((today.getTime() - firstDay.getTime()) / 86400_000) + 1);
-    useWeeklyBuckets = totalDays > 60;
+    const firstDayMs = startOfLocalDay(firstTs).getTime();
+    const todayStart = startOfLocalDay(now).getTime();
+    const totalDays = Math.max(1, Math.round((todayStart - firstDayMs) / 86400_000) + 1);
+    const useWeekly = totalDays > 60;
 
-    if (useWeeklyBuckets) {
+    if (useWeekly) {
       const stepMs = 7 * 86400_000;
-      for (let t = firstDay.getTime(); t <= today.getTime(); t += stepMs) {
+      for (let t = firstDayMs, idx = 0; t <= todayStart; t += stepMs, idx++) {
         const d = new Date(t);
-        const key = `w-${Math.floor((t - allStartMs) / stepMs)}`;
         const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-        bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
+        buckets.push({ key: `w-${idx}`, label, startMs: t, endMs: t + stepMs, bytes: 0, cumulativeBytes: 0 });
       }
     } else {
       for (let i = 0; i < totalDays; i++) {
-        const d = new Date(firstDay.getTime() + i * 86400_000);
+        const startMs = firstDayMs + i * 86400_000;
+        const d = new Date(startMs);
         const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
         const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-        bucketMap.set(key, { label, bytes: 0, cumulativeBytes: 0 });
+        buckets.push({ key, label, startMs, endMs: startMs + 86400_000, bytes: 0, cumulativeBytes: 0 });
       }
     }
   }
 
+  // Distribute each sample's delta cleanly across its elapsed interval [prevTs, row.ts]
+  // so offline/sleep gaps spread evenly across missed hours/days instead of creating false spikes
+  let prevTs = prevBeforeWindow?.ts ?? (rows.length > 0 ? rows[0].ts : now);
   for (const row of rows) {
-    const d = new Date(row.ts);
-    let key: string;
-    if (range === "24h") {
-      key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
-    } else if (range === "all" && useWeeklyBuckets) {
-      const idx = Math.max(0, Math.floor((startOfLocalDay(row.ts).getTime() - allStartMs) / (7 * 86400_000)));
-      key = `w-${idx}`;
-    } else {
-      key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const delta = Math.max(0, row.delta_bytes);
+    const spanStart = Math.min(prevTs, row.ts);
+    const spanEnd = row.ts;
+    const gapMs = spanEnd - spanStart;
+
+    if (delta > 0) {
+      if (gapMs > 15 * 60_000) {
+        for (const b of buckets) {
+          const overlapStart = Math.max(spanStart, b.startMs);
+          const overlapEnd = Math.min(spanEnd, b.endMs);
+          if (overlapEnd > overlapStart) {
+            const share = (overlapEnd - overlapStart) / gapMs;
+            b.bytes += Math.round(delta * share);
+            b.cumulativeBytes = Math.max(b.cumulativeBytes, row.total_bytes);
+          }
+        }
+      } else {
+        for (const b of buckets) {
+          if (row.ts >= b.startMs && row.ts < b.endMs) {
+            b.bytes += delta;
+            b.cumulativeBytes = Math.max(b.cumulativeBytes, row.total_bytes);
+            break;
+          }
+        }
+      }
     }
-    const entry = bucketMap.get(key);
-    if (entry) {
-      entry.bytes += row.delta_bytes;
-      entry.cumulativeBytes = Math.max(entry.cumulativeBytes, row.total_bytes);
-    }
+    prevTs = row.ts;
   }
 
-  const points: UsageTrendPoint[] = Array.from(bucketMap.entries()).map(([bucket, val]) => ({
-    bucket,
-    label: val.label,
-    bytes: val.bytes,
-    cumulativeBytes: val.cumulativeBytes,
+  const points: UsageTrendPoint[] = buckets.map((b) => ({
+    bucket: b.key,
+    label: b.label,
+    bytes: b.bytes,
+    cumulativeBytes: b.cumulativeBytes,
   }));
 
   const latestMonthlyBytes = latest?.total_bytes ?? 0;
   const totalPeriodBytes = points.reduce((acc, p) => acc + p.bytes, 0);
 
-  // Calculate daily average strictly for the selected range based on actual elapsed tracked days
+  // Calculate daily average strictly for the selected range
   let elapsedDaysInRange = 1;
   if (range === "24h") {
     elapsedDaysInRange = 1;
-  } else if (rows.length > 0) {
-    const maxDays = range === "7d" ? 7 : range === "30d" ? 30 : 3650;
-    const observedDays = (now - rows[0].ts) / (24 * 60 * 60 * 1000);
-    elapsedDaysInRange = Math.min(maxDays, Math.max(1, observedDays));
+  } else if (range === "7d") {
+    const firstKnownTs = prevBeforeWindow?.ts ?? rows[0]?.ts ?? now;
+    const observedDays = (now - firstKnownTs) / 86400_000;
+    elapsedDaysInRange = Math.min(7, Math.max(1, observedDays));
+  } else if (range === "30d") {
+    const firstKnownTs = prevBeforeWindow?.ts ?? rows[0]?.ts ?? now;
+    const observedDays = (now - firstKnownTs) / 86400_000;
+    elapsedDaysInRange = Math.min(30, Math.max(1, observedDays));
   } else {
-    elapsedDaysInRange = range === "7d" ? 7 : 30;
+    const firstKnownTs = rows[0]?.ts ?? now;
+    const observedDays = (now - firstKnownTs) / 86400_000;
+    elapsedDaysInRange = Math.max(1, observedDays);
   }
 
   const dailyAverageBytes =
