@@ -576,8 +576,7 @@ class OduClient {
       (stok) => [
         this.buildCall(stok, "zwrt_ussd", "libzte_ussd_web_process", {
           operator: "ussd_send",
-          strUSSDCommand: code,
-          sendOrReply: "send",
+          ussd_data: code,
         }),
       ],
       true,
@@ -588,8 +587,19 @@ class OduClient {
       return { ok: false, reply: "Outdoor unit could not start USSD request" };
     }
 
+    const flagErrors: Record<string, string> = {
+      "1": "No cellular service available for USSD right now.",
+      "2": "Network ended the USSD session.",
+      "3": "USSD request timed out.",
+      "4": "USSD request timed out.",
+      unknown: "USSD request timed out.",
+      "10": "Network asked to retry the USSD request.",
+      "41": "Operation not supported by the network.",
+      "99": "USSD code is not supported.",
+    };
+
     // Poll zwrt_ussd UCI config until ussd_write_flag transitions out of processing ("15")
-    for (let attempt = 0; attempt < 18; attempt++) {
+    for (let attempt = 0; attempt < 22; attempt++) {
       await new Promise((r) => setTimeout(r, 900));
       const pollRes = await this.authedUbus((stok) => [
         this.buildCall(stok, "uci", "get", { config: "zwrt_ussd", section: "config" }),
@@ -597,13 +607,16 @@ class OduClient {
       const vals = (pollRes[0]?.result?.[1]?.values as Record<string, unknown> | undefined) ?? {};
       const flag = toStr(vals.ussd_write_flag);
       const rawData = toStr(
-        vals.ussd_data_info || vals.ussd_data || vals.ussd_content || vals.ussd_response
+        vals.ussd_content || vals.ussd_data_info || vals.ussd_data || vals.ussd_response
       );
 
       if (flag && flag !== "15" && flag !== "0") {
+        if (flag in flagErrors) {
+          return { ok: false, reply: flagErrors[flag], rawFlag: flag };
+        }
         const decoded = decodeZteUcs2(rawData).trim();
         // Cancel interactive menu cleanly so next USSD works immediately
-        if (flag === "16" || flag === "17") {
+        if ((flag === "16" || flag === "17") && toStr(vals.ussd_action) !== "0") {
           this.cancelUssd().catch(() => {});
         }
         return {
